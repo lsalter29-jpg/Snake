@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Snake.io Multiplayer</title>
+<style>
+  body { margin:0; overflow:hidden; background:#111; }
+  canvas { display:block; background:#111; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let ws = new WebSocket("ws://localhost:8080"); // Change to your hosted server
+let id, players = {}, tail = [], dir = {x:10, y:0};
+let snake = {x:100, y:100};
+
+document.addEventListener("keydown", e => {
+    if(e.key==='ArrowUp') dir = {x:0, y:-10};
+    if(e.key==='ArrowDown') dir = {x:0, y:10};
+    if(e.key==='ArrowLeft') dir = {x:-10, y:0};
+    if(e.key==='ArrowRight') dir = {x:10, y:0};
+});
+
+ws.onmessage = e => {
+    const data = JSON.parse(e.data);
+    if(data.type==='init') id = data.id;
+    if(data.type==='update') players = data.players;
+};
+
+function gameLoop() {
+    snake.x += dir.x;
+    snake.y += dir.y;
+    tail.push({x:snake.x, y:snake.y});
+    if(tail.length>20) tail.shift();
+
+    ctx.fillStyle = '#111';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Draw all snakes
+    for(let pid in players){
+        ctx.fillStyle = pid==id?'lime':'red';
+        players[pid].tail.forEach(segment=>{
+            ctx.fillRect(segment.x, segment.y,10,10);
+        });
+    }
+
+    ws.send(JSON.stringify({type:'move', x:snake.x, y:snake.y, tail}));
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
